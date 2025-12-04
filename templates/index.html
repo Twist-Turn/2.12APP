@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Variety Recommendation Engine</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/modern-normalize/modern-normalize.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      color: #1a202c;
+    }
+    
+    .app-header {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      padding: 24px 32px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    
+    .app-header h1 {
+      margin: 0 0 20px 0;
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    
+    .control-group label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #4a5568;
+      margin-bottom: 4px;
+    }
+    
+    .control-group select,
+    .control-group input[type="number"],
+    .control-group input[type="date"],
+    .control-group input[type="file"] {
+      padding: 10px 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+      background: white;
+    }
+    
+    .control-group select:focus,
+    .control-group input:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    .disease-fieldset {
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      background: #f7fafc;
+    }
+    
+    .disease-fieldset legend {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #4a5568;
+      padding: 0 8px;
+    }
+    
+    .disease-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    
+    .disease-options label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: #2d3748;
+    }
+    
+    .disease-options input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      accent-color: #667eea;
+    }
+    
+    #getRec {
+      grid-column: 1 / -1;
+      padding: 14px 28px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+    
+    #getRec:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+    }
+    
+    #getRec:active {
+      transform: translateY(0);
+    }
+    
+    main {
+      padding: 32px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+      gap: 24px;
+    }
+    
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+    }
+    
+    .card h2 {
+      margin: 0 0 20px 0;
+      font-size: 1.3rem;
+      color: #2d3748;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .card h2::before {
+      content: '';
+      width: 4px;
+      height: 24px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 2px;
+    }
+    
+    .list-card {
+      max-height: 500px;
+      overflow-y: auto;
+    }
+    
+    .list-card::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    .list-card::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    
+    .list-card::-webkit-scrollbar-thumb {
+      background: #cbd5e0;
+      border-radius: 4px;
+    }
+    
+    .list-card::-webkit-scrollbar-thumb:hover {
+      background: #a0aec0;
+    }
+    
+    #varList {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    
+    #varList li {
+      padding: 14px;
+      margin-bottom: 10px;
+      background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
+      border-radius: 10px;
+      border-left: 4px solid #667eea;
+      transition: all 0.2s;
+    }
+    
+    #varList li:hover {
+      background: linear-gradient(135deg, #edf2f7 0%, #e2e8f0 100%);
+      transform: translateX(4px);
+    }
+    
+    #varList li b {
+      color: #2d3748;
+      font-size: 1.05rem;
+    }
+    
+    .chart-card {
+      min-height: 350px;
+      position: relative;
+    }
+    
+    .chart-card canvas {
+      max-height: 350px !important;
+      height: 350px !important;
+    }
+    
+    .rec-card {
+      grid-column: 1 / -1;
+    }
+    
+    #recBox {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    
+    #recBox > div {
+      padding: 16px;
+      background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
+      border-radius: 12px;
+      border: 2px solid #e2e8f0;
+      transition: all 0.3s;
+    }
+    
+    #recBox > div:hover {
+      border-color: #667eea;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+    }
+    
+    #recBox > div b {
+      display: block;
+      color: #667eea;
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+    }
+    
+    .app-footer {
+      text-align: center;
+      padding: 24px;
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 0.9rem;
+      background: rgba(0, 0, 0, 0.1);
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #718096;
+      font-size: 1.1rem;
+    }
+    
+    @media (max-width: 768px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+      
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .rec-card {
+        grid-column: 1;
+      }
+      
+      #recBox {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <h1>🌾 Crop Variety Recommendation Engine</h1>
+    <div class="controls">
+      <div class="control-group">
+        <label>Crop Type</label>
+        <select id="cropSelect">
+          <option>rice</option>
+          <option>wheat</option>
+          <option>maize</option>
+        </select>
+      </div>
+      
+      <div class="control-group">
+        <label>Location</label>
+        <select id="locSelect"></select>
+      </div>
+      
+      <div class="control-group">
+        <label>Preferred Varieties</label>
+        <select id="prefSelect" multiple size="3"></select>
+      </div>
+      
+      <div class="control-group">
+        <label>Target Yield (t/ha)</label>
+        <input id="targetYield" type="number" min="0" step="0.1" placeholder="e.g. 5.5" />
+      </div>
+      
+      <div class="control-group">
+        <label>Sowing Date</label>
+        <input id="sowDate" type="date" />
+      </div>
+      
+      <fieldset class="disease-fieldset">
+        <legend>Disease Concerns</legend>
+        <div class="disease-options">
+          <label><input type="checkbox" class="disease" value="blast" /> Blast</label>
+          <label><input type="checkbox" class="disease" value="blight" /> Blight</label>
+          <label><input type="checkbox" class="disease" value="rust" /> Rust</label>
+        </div>
+      </fieldset>
+      
+      <div class="control-group">
+        <label>Upload Soil Test (CSV)</label>
+        <input id="soilFile" type="file" accept=".csv" />
+      </div>
+      
+      <button id="getRec">🔍 Get Recommendations</button>
+    </div>
+  </header>
+  
+  <main>
+    <div class="grid">
+      <section class="card list-card">
+        <h2>Candidate Varieties</h2>
+        <ul id="varList"></ul>
+      </section>
+      
+      <section class="card chart-card">
+        <h2>Expected Yield Comparison</h2>
+        <div style="position: relative; height: 350px;">
+          <canvas id="yieldChart"></canvas>
+        </div>
+      </section>
+      
+      <section class="card chart-card">
+        <h2>Disease Resistance vs Climate Suitability</h2>
+        <div style="position: relative; height: 350px;">
+          <canvas id="suitChart"></canvas>
+        </div>
+      </section>
+      
+      <section class="card rec-card">
+        <h2>Top Recommendations</h2>
+        <div id="recBox" class="empty-state">Select crop & location and click Get Recommendations</div>
+      </section>
+    </div>
+  </main>
+  
+ 
+  
+  <script>
+    const varList = document.getElementById('varList');
+    const locSelect = document.getElementById('locSelect');
+    const cropSelect = document.getElementById('cropSelect');
+    const getRecBtn = document.getElementById('getRec');
+    let yieldChart=null, suitChart=null;
+
+    function fetchVarieties(){
+      fetch('/api/varieties').then(r=>r.json()).then(p=>{
+        const vars = p.varieties || [];
+        varList.innerHTML='';
+        vars.forEach(v=>{
+          const li = document.createElement('li');
+          li.innerHTML = `<b>${v.name}</b><br><span style="color:#718096;font-size:0.9rem">Yield: ${v.expected_yield} t/ha • Disease resistance: ${v.disease_resistance}</span>`;
+          varList.appendChild(li);
+        });
+        locSelect.innerHTML='';
+        (p.locations||[]).forEach(loc=>{ const opt=document.createElement('option'); opt.value=loc.id; opt.text=loc.name; locSelect.appendChild(opt); });
+        const pref = document.getElementById('prefSelect'); pref.innerHTML='';
+        vars.forEach(v=>{ const o=document.createElement('option'); o.value=v.name; o.text=v.name; pref.appendChild(o); });
+      });
+    }
+
+    function renderYield(labels, datasets){
+      const ctx = document.getElementById('yieldChart').getContext('2d');
+      if(yieldChart) yieldChart.destroy();
+      yieldChart = new Chart(ctx, {
+        type:'bar', 
+        data:{labels, datasets}, 
+        options:{
+          responsive:true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: true,
+              position: 'top'
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(0, 0, 0, 0.05)'
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              },
+              ticks: {
+                maxRotation: 45,
+                minRotation: 45
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderSuit(labels, datasets){
+      const ctx = document.getElementById('suitChart').getContext('2d');
+      if(suitChart) suitChart.destroy();
+      suitChart = new Chart(ctx, {
+        type:'radar', 
+        data:{labels, datasets}, 
+        options:{
+          responsive:true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: false
+            }
+          },
+          scales: {
+            r: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(0, 0, 0, 0.1)'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    getRecBtn.addEventListener('click', async ()=>{
+      const prefSelect = document.getElementById('prefSelect');
+      const preferred = Array.from(prefSelect.selectedOptions).map(o=>o.value);
+      const payload = {crop: cropSelect.value, location_id: parseInt(locSelect.value), preferred: preferred};
+      const target = parseFloat(document.getElementById('targetYield').value || 0);
+      if(target>0) payload.target_yield = target;
+      const sowDate = document.getElementById('sowDate').value;
+      if(sowDate) payload.sowing_date = sowDate;
+      const diseases = Array.from(document.querySelectorAll('.disease:checked')).map(i=>i.value);
+      if(diseases.length) payload.disease_concerns = diseases;
+      const fileInput = document.getElementById('soilFile');
+      if(fileInput && fileInput.files && fileInput.files.length>0){
+        const form = new FormData(); form.append('file', fileInput.files[0]);
+        try{
+          const up = await fetch('/api/upload_soil', {method:'POST', body: form});
+          const upj = await up.json();
+          if(up.status===201) payload.soil_file = upj.filename || 'uploaded';
+        }catch(e){ console.warn('upload failed', e); }
+      }
+      fetch('/api/recommend', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)}).then(r=>r.json()).then(res=>{
+        const recs = res.recommendations || [];
+        const box = document.getElementById('recBox'); 
+        box.innerHTML='';
+        box.classList.remove('empty-state');
+        if(recs.length===0){ 
+          box.classList.add('empty-state');
+          box.innerText='No recommendations found'; 
+          return; 
+        }
+        const labels = recs.map(r=>r.variety);
+        const yields = recs.map(r=> r.expected_yield);
+        const disease = recs.map(r=> r.disease_resistance_score);
+        renderYield(labels, [{
+          label:'Expected yield (t/ha)', 
+          data: yields,
+          backgroundColor: 'rgba(102, 126, 234, 0.6)',
+          borderColor: 'rgba(102, 126, 234, 1)',
+          borderWidth: 2
+        }]);
+        renderSuit(['Disease Resistance','Climate Suitability','Soil Suitability'], [{
+          label:'Suitability Score', 
+          data: disease.map((d,i)=> d + recs[i].climate_suitability_score + recs[i].soil_suitability_score),
+          backgroundColor: 'rgba(102, 126, 234, 0.2)',
+          borderColor: 'rgba(102, 126, 234, 1)',
+          borderWidth: 2,
+          pointBackgroundColor: 'rgba(102, 126, 234, 1)'
+        }]);
+        recs.forEach(r=>{ 
+          const el = document.createElement('div'); 
+          el.innerHTML = `<b>${r.variety}</b>
+            <div style="color:#718096;font-size:0.9rem;margin-top:8px">
+              <div>Expected yield: <strong>${r.expected_yield}</strong> t/ha</div>
+              <div>Disease resistance: <strong>${r.disease_resistance_score}</strong></div>
+              <div>Climate suitability: <strong>${r.climate_suitability_score}</strong></div>
+            </div>`; 
+          box.appendChild(el); 
+        });
+      });
+    });
+
+    fetchVarieties();
+  </script>
+</body>
+</html>
